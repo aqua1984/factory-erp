@@ -36,8 +36,14 @@ GIT_ASKPASS="$ASKPASS_FILE" \
 GITHUB_USER="$GITHUB_USER" \
 GH_TOKEN="$GH_TOKEN" \
 GIT_TERMINAL_PROMPT=0 \
-git push -u origin main
+git push -u origin main && RESULT=0 || RESULT=$?
 
 echo
-echo "推送完成。按回车关闭窗口。"
+if [ "$RESULT" -eq 0 ]; then
+  echo "推送完成。按回车关闭窗口。"
+else
+  echo "推送失败，错误代码: $RESULT"
+  echo "请把上面的错误内容发给 Codex，但不要发送 GitHub Token。"
+  echo "按回车关闭窗口。"
+fi
 read
