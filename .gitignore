@@ -1,0 +1,6 @@
+.DS_Store
+.pycache/
+*.pyc
+*.log
+KangarooERP.iconset/
+ERP小袋鼠.app/
