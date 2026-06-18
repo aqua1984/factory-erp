@@ -2,5 +2,6 @@
 .pycache/
 *.pyc
 *.log
+github-push-log.txt
 KangarooERP.iconset/
 ERP小袋鼠.app/
