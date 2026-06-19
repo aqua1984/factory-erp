@@ -2,7 +2,7 @@
 
 set -e
 
-PROJECT_DIR="/Users/jianghuaxing/Documents/New project"
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 GITHUB_USER="aqua1984"
 
 cd "$PROJECT_DIR"

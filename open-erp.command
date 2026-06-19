@@ -1,6 +1,6 @@
 #!/bin/zsh
 
-PROJECT_DIR="/Users/jianghuaxing/Documents/New project"
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PORT="5173"
 URL="http://localhost:${PORT}/"
 LOG_FILE="/tmp/factory-erp-server.log"

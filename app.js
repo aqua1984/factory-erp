@@ -75,12 +75,15 @@ const I18N = {
     "action.cancel": "取消",
     "action.save": "保存",
     "action.exportData": "导出数据",
+    "action.exportDailyReports": "导出日报CSV",
     "action.importData": "导入数据",
     "toast.deleted": "记录已删除",
     "toast.saved": "保存成功",
     "toast.exported": "数据已导出",
+    "toast.dailyReportsExported": "生产日报已导出",
     "toast.imported": "数据已导入",
     "warning.importFailed": "导入失败，请选择正确的ERP备份文件。",
+    "warning.noDailyReports": "没有可导出的生产日报",
     "toast.partNumberSaved": "零件编号已保存",
     "toast.partNumberCalled": "已调用ERP零件编号",
     "warning.partNumberDuplicate": "Part NO 重复啦",
@@ -241,12 +244,15 @@ const I18N = {
     "action.cancel": "ยกเลิก",
     "action.save": "บันทึก",
     "action.exportData": "ส่งออกข้อมูล",
+    "action.exportDailyReports": "ส่งออก CSV รายงาน",
     "action.importData": "นำเข้าข้อมูล",
     "toast.deleted": "ลบข้อมูลแล้ว",
     "toast.saved": "บันทึกสำเร็จ",
     "toast.exported": "ส่งออกข้อมูลแล้ว",
+    "toast.dailyReportsExported": "ส่งออกรายงานผลิตแล้ว",
     "toast.imported": "นำเข้าข้อมูลแล้ว",
     "warning.importFailed": "นำเข้าไม่สำเร็จ กรุณาเลือกไฟล์สำรอง ERP ที่ถูกต้อง",
+    "warning.noDailyReports": "ไม่มีรายงานผลิตให้ส่งออก",
     "toast.partNumberSaved": "บันทึกรหัสชิ้นส่วนแล้ว",
     "toast.partNumberCalled": "เรียกรหัสชิ้นส่วนจาก ERP แล้ว",
     "warning.partNumberDuplicate": "Part NO 重复啦",
@@ -407,12 +413,15 @@ const I18N = {
     "action.cancel": "Cancel",
     "action.save": "Save",
     "action.exportData": "Export Data",
+    "action.exportDailyReports": "Export Report CSV",
     "action.importData": "Import Data",
     "toast.deleted": "Record deleted",
     "toast.saved": "Saved",
     "toast.exported": "Data exported",
+    "toast.dailyReportsExported": "Daily reports exported",
     "toast.imported": "Data imported",
     "warning.importFailed": "Import failed. Please choose a valid ERP backup file.",
+    "warning.noDailyReports": "No daily reports to export",
     "toast.partNumberSaved": "Part number saved",
     "toast.partNumberCalled": "ERP part number selected",
     "warning.partNumberDuplicate": "Part NO 重复啦",
@@ -594,6 +603,45 @@ function exportData() {
   setToast(t("toast.exported"));
 }
 
+function exportDailyReportsCsv() {
+  const reports = dailyReportsForView();
+  if (!reports.length) {
+    setToast(t("warning.noDailyReports"), "robot");
+    return;
+  }
+
+  const headers = ["th.reportNo", "th.date", "th.shift", "th.line", "th.plan", "th.output", "th.defects", "th.downtime", "th.leader", "th.rate", "th.note"].map(t);
+  const rows = reports.map((item) => [
+    item.materialNo || item.id,
+    item.date,
+    tv(item.shift),
+    item.line,
+    item.plan,
+    item.output,
+    item.defects,
+    item.downtime,
+    item.leader,
+    `${dailyReportRate(item)}%`,
+    item.note || ""
+  ]);
+  const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const suffix = state.dailyReportDate || "all";
+  link.href = url;
+  link.download = `daily-production-report-${suffix}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  setToast(t("toast.dailyReportsExported"));
+}
+
+function csvCell(value) {
+  return `"${String(value ?? "").replaceAll('"', '""')}"`;
+}
+
 function importData(event) {
   const file = event.target.files?.[0];
   event.target.value = "";
@@ -707,6 +755,17 @@ function setDailyReportDate(value) {
   saveState();
   const content = document.querySelector(".content");
   if (content) content.innerHTML = renderPage();
+}
+
+function dailyReportsForView() {
+  const dateFilter = state.dailyReportDate || "";
+  return filtered(state.data.dailyReports)
+    .filter((item) => !dateFilter || item.date === dateFilter)
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.id || "").localeCompare(String(a.id || "")));
+}
+
+function dailyReportRate(item) {
+  return Number(item.plan) ? Math.round((Number(item.output) / Number(item.plan)) * 100) : 0;
 }
 
 function openModal(type, item = null) {
@@ -1193,9 +1252,7 @@ function renderProduction() {
 function renderDailyReports() {
   const headers = ["th.reportNo", "th.shift", "th.line", "th.plan", "th.output", "th.defects", "th.downtime", "th.leader", "th.rate", "th.action"].map(t);
   const dateFilter = state.dailyReportDate || "";
-  const reports = filtered(state.data.dailyReports)
-    .filter((item) => !dateFilter || item.date === dateFilter)
-    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.id || "").localeCompare(String(a.id || "")));
+  const reports = dailyReportsForView();
   const groups = reports.reduce((map, item) => {
     const date = item.date || t("dailyReports.allDates");
     if (!map.has(date)) map.set(date, []);
@@ -1211,6 +1268,7 @@ function renderDailyReports() {
       </div>
       <div class="page-actions">
         <button class="ghost-btn" onclick="openModal('partNumber')">${t("dailyReports.addPartNumber")}</button>
+        <button class="ghost-btn" onclick="exportDailyReportsCsv()" ${reports.length ? "" : "disabled"}>${t("action.exportDailyReports")}</button>
         <button class="primary-btn" onclick="openModal('dailyReports')">${t("dailyReports.add")}</button>
       </div>
     </div>
@@ -1235,7 +1293,6 @@ function renderDailyReportGroup(date, reports, headers) {
   const output = reports.reduce((sum, item) => sum + Number(item.output || 0), 0);
   const rate = plan ? Math.round((output / plan) * 100) : 0;
   const rows = reports.map((item) => {
-    const itemRate = Number(item.plan) ? Math.round((Number(item.output) / Number(item.plan)) * 100) : 0;
     return [
       item.materialNo || item.id,
       tv(item.shift),
@@ -1245,7 +1302,7 @@ function renderDailyReportGroup(date, reports, headers) {
       item.defects,
       item.downtime,
       item.leader,
-      `${itemRate}%`,
+      `${dailyReportRate(item)}%`,
       actions("dailyReports", item.id)
     ];
   });
